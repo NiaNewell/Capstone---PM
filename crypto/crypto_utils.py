@@ -39,3 +39,17 @@ def write_json(path: str, data: dict):
     except Exception:
         os.remove(tmp_path)
         raise
+
+
+def write_bytes(path: str, data: bytes):
+    dir_name = os.path.dirname(path) or "."
+    fd, tmp_path = tempfile.mkstemp(dir=dir_name)
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_path, path)
+    except Exception:
+        os.remove(tmp_path)
+        raise

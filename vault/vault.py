@@ -1,5 +1,6 @@
 import getpass, json
 from config import VAULT_FILE
+from crypto.crypto_utils import write_bytes
 
 # opens and decrypts Vault File.
 def load_vault(fernet):
@@ -27,8 +28,7 @@ def save_vault(vault, fernet):
     vault_json = json.dumps(vault).encode("utf-8")
     encrypted = fernet.encrypt(vault_json)
 
-    with open(VAULT_FILE, "wb") as f:
-        f.write(encrypted)
+    write_bytes(VAULT_FILE, encrypted)
 
 # Creates New Groups 
 def add_group(vault, fernet):
@@ -40,10 +40,10 @@ def add_group(vault, fernet):
         print("Category already exists.")
         pause()
         return
-    else:
-        vault ["groups"][group_name] = {}
-        save_vault(vault, fernet)
     
+    vault ["groups"][group_name] = {}
+    save_vault(vault, fernet)
+
     print("Group successfully created.")
     pause()
 
@@ -66,7 +66,6 @@ def view_groups(vault):
 
         if choice == "exit":
             print("Returning to menu. ")
-            pause()
             break
         
         elif choice == "list":
@@ -89,7 +88,7 @@ def view_category(vault, category):
     for site, creds in sorted(entries.items()):
         print(f"\nSite: {site}")
         print(f"User: {creds['username']}")
-        print(f"Password: {'*' * len(creds['password'])}")
+        print(f"Password: {'*' * 12}")
     print()
 
     #reveals specific credential
@@ -112,14 +111,34 @@ def add_credential(vault, fernet):
     for g in vault["groups"]: 
         print("-", g)
 
-    group = input("Enter Category Name\n").strip().lower()
+    group = input("Enter Group Name\n").strip().lower()
+
+    if group == "exit":
+        return
 
     while group not in vault["groups"]:
         print("Group does not exist.")
-        group = input("Enter Category Name\n").strip().lower() 
-        
+        group = input("Enter Group Name\n").strip().lower() 
+
+        if group == "exit":            
+            return
         
     site = input("Site/Application: ").strip().lower()
+
+    if not site:
+        print("Site name cannot be empty.")
+        pause()        
+        return
+    
+    if site in vault["groups"][group]:
+        print(f"A credential for '{site}' already exists in this group.")        
+        overwrite = input("Overwrite it? (y/n): ").strip().lower()
+
+        if overwrite != "y":
+            print("Cancelled.")            
+            pause()            
+            return    
+
     username = input("Username: ")
     password = getpass.getpass("Password: ")
 
@@ -128,11 +147,11 @@ def add_credential(vault, fernet):
         "password": password
     }
 
-
     save_vault(vault, fernet)
 
     print("Credential added successfully.")
     pause()
+
 
 def delete_credential(vault, fernet):
 
@@ -202,7 +221,7 @@ def delete_credential(vault, fernet):
         pause()
 
     
-    # 
+    
 def reveal_pass(entry):
     reveal = input("Reveal password? (y/n): ").strip().lower()
 

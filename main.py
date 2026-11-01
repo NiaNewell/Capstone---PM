@@ -5,7 +5,7 @@ from vault.vault import load_vault, add_group, add_credential, delete_credential
 from auth.auth import setup_master_password, login
 from auth.recovery import recover_masterpass, recover_lost_usb
 from auth.manage_set import change_masterpass, change_usb_pin
-from USB.usb_auth import find_file_usb
+from USB.usb_auth import find_usb_drive
 from config import MASTER_JSON, VAULT_FILE
 
 def clear_screen():
@@ -67,11 +67,6 @@ def enter_vault(vault_key, usb_secret):
 def main_menu(vault, fernet):
 
     while True:
-        if not session.is_valid():
-            print("Session expired. Please log in again.")
-            break
-        session.touch()
-
         clear_screen()
         print_banner()
         print("WELCOME TO THE VAULT")
@@ -83,6 +78,13 @@ def main_menu(vault, fernet):
         print("4. Logout")
 
         choice = input("> ")
+
+        if not session.is_valid():
+            print("Session expired. Please log in again.")
+            pause()
+            break
+        session.touch()
+
  
         if choice == "1":
             print("\nHow would you like to proceed?")
@@ -114,16 +116,15 @@ def main_menu(vault, fernet):
             choice3 = input("> ")
 
             if choice3 == "1":
-                changed = change_masterpass()
+                new_rk = change_masterpass()
 
-                if changed:
-                    display_recovery_key(changed)
+                if new_rk:
+                    display_recovery_key(new_rk)
 
             elif choice3 == "2":
-                changed = change_usb_pin()
-
-                if changed:
-                    display_recovery_key(changed)
+                if change_usb_pin():
+                    print("USB PIN updated")
+                    pause()
             else:
                 print("Invalid choice.")
 
@@ -169,13 +170,23 @@ def recovery_menu():
 
 if __name__ == "__main__":
 
+    have_master = os.path.exists(MASTER_JSON)
+    have_vault = os.path.exists(VAULT_FILE)
+
+    if have_master != have_vault: 
+        print("Only one of master.json or vault.bin file exists")
+        print("Refusing to run setup, since it would overwrite the other file.")
+        print("Restore from backup, or delete both files to start fresh.")
+        exit()
+
     # First-time setup check
-    if not (os.path.exists(MASTER_JSON) and os.path.exists(VAULT_FILE)):
+    if not have_master:
 
         print("First-Time Setup Detected!")
 
-        usb_path, _ = find_file_usb()
-        if not usb_path:
+        usb_root = find_usb_drive()
+
+        if not usb_root:
             print("Installation USB not detected.")
             exit()
 
@@ -186,7 +197,6 @@ if __name__ == "__main__":
             exit()
 
         display_recovery_key(recovery_key)
-
 
 
     # ENTRANCE TO PASSWORD MANAGER

@@ -4,10 +4,29 @@ from auth.session import session
 from auth.slots import rewrite_slots
 from crypto.crypto_utils import generate_vk, derive_kek, unwrap
 from cryptography.fernet import Fernet
-from config import MASTER_JSON
-from datetime import datetime, timezone
+from cryptography.exceptions import InvalidTag
+from config import MASTER_JSON, now_iso
 from vault.vault import save_vault
 from USB.usb_installer import wrap_store_secret, read_unwrap_secret
+from USB.usb_auth import find_usb_drive
+
+def unlock_normal(password: str, usb_secret: bytes):
+    with open(MASTER_JSON) as f:
+        master = json.load(f)
+    slot = master["slots"]["normal"]
+    kdf = master["kdf"]
+    salt = base64.b64decode(slot["salt"])
+    kek = derive_kek(password.encode(), usb_secret, salt, kdf["n"], kdf["r"], kdf["p"])
+    try:
+        return unwrap(kek, base64.b64decode(slot["wrapped_key"]), slot["aad"])
+    except InvalidTag:
+        return None    
+
+
+##def verify_master_password(password, usb_secret):
+
+  ##  return unlock_normal(password, usb_secret) is not None
+
 
 #Master Password Set-up
 def setup_master_password():
@@ -17,13 +36,18 @@ def setup_master_password():
     vault_key = generate_vk()
     usb_secret = os.urandom(32)
 
-    # Writes pm_install.key to USB drive
-    if not wrap_store_secret(usb_secret, pin):
+    usb_root = find_usb_drive()
+
+    if not usb_root:
         print("Setup failed: USB not found.")
         return False
 
+    if not wrap_store_secret(usb_secret, pin, usb_root):
+        print("Setup failed: could not install USB authentication.")
+        return False
+
     recovery_key = secrets.token_hex(16)
-    created = datetime.now(timezone.utc).isoformat()
+    created = now_iso()
     rewrite_slots(vault_key, pw1, usb_secret, recovery_key, created)
 
     fernet = Fernet(base64.urlsafe_b64encode(vault_key))
@@ -37,62 +61,34 @@ def login():
     if usb_secret is None:
         return None
 
-    master = json.load(open(MASTER_JSON))
-    slot = master["slots"]["normal"]
-
     for attempt in range(3):
         pw = getpass.getpass("Enter master password: ")
 
-        if verify_master_password(pw, usb_secret):
-
-            salt = base64.b64decode(slot["salt"])
-            kdf = master["kdf"]
-            kek = derive_kek(pw.encode(), usb_secret, salt, kdf["n"], kdf["r"], kdf["p"])
-
-            vault_key = unwrap(kek, base64.b64decode(slot["wrapped_key"]), slot["aad"])
-
+        vault_key = unlock_normal(pw, usb_secret)
+        if vault_key is not None:
             session.start(vault_key, usb_secret)
-
             return Fernet(base64.urlsafe_b64encode(vault_key))
-        
-        print("Authentication failed.")
+        print(f"Authentication failed. {2 - attempt} attempt(s) remaining")
 
     return None
 
-
-def verify_master_password(master_password, usb_secret):
-
-    master = json.load(open(MASTER_JSON))
-    slot = master["slots"]["normal"]
-    salt = base64.b64decode(slot["salt"])
-    kdf = master["kdf"]
-
-    kek = derive_kek(master_password.encode(), usb_secret, salt, kdf["n"], kdf["r"], kdf["p"])
-
-    try:
-        unwrap(kek, base64.b64decode(slot["wrapped_key"]), slot["aad"])
-        return True
-    
-    except Exception:
-        return False
 
 def validate_pass(password):
-    if len(password) < 8:
-        return "Password must be at least 8 characters long."
+     if len(password) < 8:
+         return "Password must be at least 8 characters long."
 
-    if not any(c.isupper() for c in password):
-        return "Password must contain at least one uppercase letter."
+     if not any(c.isupper() for c in password):
+         return "Password must contain at least one uppercase letter."
 
-    if not any(c.islower() for c in password):
-        return "Password must contain at least one lowercase letter."
+     if not any(c.islower() for c in password):
+         return "Password must contain at least one lowercase letter."
 
-    if not any(c.isdigit() for c in password):
-        return "Password must contain at least one number."
+     if not any(c.isdigit() for c in password):
+         return "Password must contain at least one number."
 
-    if not any(c in string.punctuation for c in password):
-        return "Password must contain at least one special character."
-
-    return None
+     if not any(c in string.punctuation for c in password):
+         return "Password must contain at least one special character."
+     return None
 
 
 def get_confirm_pass():

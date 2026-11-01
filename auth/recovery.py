@@ -1,14 +1,11 @@
 import json, base64, secrets, getpass, os
-from datetime import datetime, timezone
 from auth.slots import rewrite_slots
 from auth.auth import get_confirm_pass, get_confirm_pin
 from crypto.crypto_utils import unwrap, derive_kek
-from config import MASTER_JSON
+from config import MASTER_JSON, now_iso
 from USB.usb_installer import read_unwrap_secret, wrap_store_secret
-
-
-def now_iso():
-    return datetime.now(timezone.utc).isoformat()
+from USB.usb_auth import find_usb_drive
+from cryptography.exceptions import InvalidTag
 
 
 def recover_masterpass():
@@ -18,7 +15,8 @@ def recover_masterpass():
     
     recovery_key = input("Enter recovery key: ").strip()
 
-    master = json.load(open(MASTER_JSON))
+    with open(MASTER_JSON) as f:
+        master = json.load(f)
     slot = master["slots"]["lost_password"]
     salt = base64.b64decode(slot["salt"])
 
@@ -27,7 +25,7 @@ def recover_masterpass():
 
     try:
         vault_key = unwrap(kek, base64.b64decode(slot["wrapped_key"]), slot["aad"])
-    except Exception:
+    except InvalidTag:
         print("Recovery failed.")
         return None
 
@@ -53,18 +51,25 @@ def recover_lost_usb():
 
     try:
         vault_key = unwrap(kek, base64.b64decode(slot["wrapped_key"]), slot["aad"])
-    except Exception:
+    except InvalidTag:
         print("Recovery failed.")
         return None
-
+    
     new_usb_secret = os.urandom(32)
     new_pin = get_confirm_pin()
-    if not wrap_store_secret(new_usb_secret, new_pin):
+
+    new_usb_root = find_usb_drive()
+
+    if not new_usb_root:
+        print("New USB not found.")
+        return None
+
+    if not wrap_store_secret(new_usb_secret, new_pin, new_usb_root):
         print("Failed to install new USB secret.")
         return None
 
     new_rk = secrets.token_hex(16)
-    created = datetime.now(timezone.utc).isoformat()
+    created = now_iso()
 
 
     rewrite_slots(vault_key, master_pass, new_usb_secret, new_rk, created)

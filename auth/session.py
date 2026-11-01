@@ -1,6 +1,6 @@
 import time
 
-TIMEOUT = 20 * 60 # 20 minute idle timeout
+TIMEOUT = 15 * 60 # 15 minute idle timeout
 
 class Session:
     def __init__(self):

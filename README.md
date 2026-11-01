@@ -37,10 +37,8 @@ lost_usb	       ---      recovery key + master password	    ---     USB lost, de
 
 **NOTE:**
 1. Recovery never re-encrypts the vault. Because the vault key never changes, recovering from a lost factor rewrites a few hundred bytes of wrapped key material. The vault file is untouched, so there is no window in which a crash mid-rewrite destroys the data.
-2. 2/3 authentication is enforced by cryptography, not application logic. An attacker who
-copies the vault files does not run this program's checks — they attack the
-ciphertext directly. Because each slot's key-encryption key is derived from a
-pair of factors, a single factor unwraps nothing.
+2. 2/3 authentication is enforced by cryptography, not application logic. An attacker who copies the vault files does not run this program's checks — they attack the ciphertext directly. 
+   Because each slot's key-encryption key is derived from a pair of factors, a single factor unwraps nothing.
 
 
 ## Cryptography:
@@ -60,7 +58,7 @@ pair of factors, a single factor unwraps nothing.
  Recovery key generation
 
 **Stage 2 — Cryptographic core (in progress)**
- Threat model and v2 specification
+ Threat model and v2 specificationP
  wrap / unwrap / derive_kek primitives, with unit tests
  PIN-wrapped USB secret, replacing the PIN verifier hash
  Slot-based setup and login
@@ -89,7 +87,7 @@ GET	        /entries/{id}/secret	    Retrieve one password, explicitly requested
 PUT	                /entries/{id}	    Update an entry
 DELETE	            /entries/{id}	    Delete an entry
 
-
+E
 **API Rules:**
 - The vault key exists only in server memory, only for the life of a session. It is never written to disk, never logged, and never returned to a client.
 
@@ -106,5 +104,9 @@ DELETE	            /entries/{id}	    Delete an entry
 - Attempt limits are useless against an offline attacker. They deter online guessing; the real defence against a copied vault file is the cost of the KDF.
 
 **V1 IS NOT SAFE FOR REAL-WORLD USE!!!  See the status note above.**
+
+
+
+
 
 
