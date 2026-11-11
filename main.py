@@ -1,15 +1,23 @@
 import os, base64
 from cryptography.fernet import Fernet
-from auth.session import session
-from vault.vault import load_vault, add_group, add_credential, delete_credential, view_groups, pause
+from auth.session import store
+from vault.vault import (
+    load_vault,
+    add_group,
+    add_credential,
+    delete_credential,
+    view_groups,
+    pause,
+)
 from auth.auth import setup_master_password, login
 from auth.recovery import recover_masterpass, recover_lost_usb
 from auth.manage_set import change_masterpass, change_usb_pin
 from USB.usb_auth import find_usb_drive
 from config import MASTER_JSON, VAULT_FILE
 
+
 def clear_screen():
-    os.system('cls' if os.name == 'nt' else 'clear')
+    os.system("cls" if os.name == "nt" else "clear")
 
 
 def display_recovery_key(recovery_key):
@@ -30,7 +38,7 @@ def display_recovery_key(recovery_key):
     print()
     print("=" * 60)
     print()
-    
+
     while True:
         confirmation = input(
             'Type "SAVED" after you have securely recorded your recovery key: '
@@ -55,16 +63,17 @@ def print_banner():
                                             OPEN-SOURCE PASSWORD MANAGER!
     """)
 
-def enter_vault(vault_key, usb_secret):
-    session.start(vault_key, usb_secret)
-    fernet = Fernet(base64.urlsafe_b64encode(vault_key))
+
+def enter_vault(token, fernet):
     vault = load_vault(fernet)
     if vault is None:
         print("Failed to load vault.")
+        pause()
         return
-    main_menu(vault, fernet)
+    main_menu(vault, fernet, token)
 
-def main_menu(vault, fernet):
+
+def main_menu(vault, fernet, token):
 
     while True:
         clear_screen()
@@ -79,13 +88,11 @@ def main_menu(vault, fernet):
 
         choice = input("> ")
 
-        if not session.is_valid():
+        if store.get(token) is None:
             print("Session expired. Please log in again.")
             pause()
             break
-        session.touch()
 
- 
         if choice == "1":
             print("\nHow would you like to proceed?")
             print("1. Create New Group")
@@ -103,11 +110,9 @@ def main_menu(vault, fernet):
             else:
                 print("Invalid choice.")
 
-
         elif choice == "2":
             view_groups(vault)
 
-        
         elif choice == "3":
             print("\nWhich setting would you like to change?")
             print("1. Change Master Password")
@@ -116,28 +121,36 @@ def main_menu(vault, fernet):
             choice3 = input("> ")
 
             if choice3 == "1":
-                new_rk = change_masterpass()
+                s = store.get(token)
+                if s is None:
+                    break
+
+                new_rk = change_masterpass(s.vault_key, s.usb_secret)
 
                 if new_rk:
                     display_recovery_key(new_rk)
 
             elif choice3 == "2":
-                if change_usb_pin():
+                s = store.get(token) 
+                if s is None:
+                    break
+
+                if change_usb_pin(s.usb_secret):
                     print("USB PIN updated")
                     pause()
             else:
                 print("Invalid choice.")
 
-
         elif choice == "4":
-            session.clear()
+            store.destroy(token)
             vault.clear()
             print("Logged Out.")
             break
 
         else:
             print("Invalid choice.")
-            pause() 
+            pause()
+
 
 def recovery_menu():
 
@@ -151,13 +164,13 @@ def recovery_menu():
     if choice2 == "1":
         result = recover_lost_usb()
 
-    elif choice2 == "2": 
+    elif choice2 == "2":
         result = recover_masterpass()
 
     else:
         print("Invalid choice.")
         return
-        
+
     if not result:
         print("ACCESS DENIED!")
         return
@@ -165,15 +178,18 @@ def recovery_menu():
     vault_key, usb_secret, recovery_key = result
 
     display_recovery_key(recovery_key)
+    token = store.create(vault_key, usb_secret)
+    fernet = Fernet(base64.urlsafe_b64encode(vault_key))
 
-    enter_vault(vault_key, usb_secret)
+    enter_vault(token, fernet)
+
 
 if __name__ == "__main__":
 
     have_master = os.path.exists(MASTER_JSON)
     have_vault = os.path.exists(VAULT_FILE)
 
-    if have_master != have_vault: 
+    if have_master != have_vault:
         print("Only one of master.json or vault.bin file exists")
         print("Refusing to run setup, since it would overwrite the other file.")
         print("Restore from backup, or delete both files to start fresh.")
@@ -198,7 +214,6 @@ if __name__ == "__main__":
 
         display_recovery_key(recovery_key)
 
-
     # ENTRANCE TO PASSWORD MANAGER
     print("=== PASSWORD MANAGER ===")
     print("\n1. Login")
@@ -207,18 +222,17 @@ if __name__ == "__main__":
 
     choice = input("> ")
 
-    if choice == "1":         
-        fernet = login()
+    if choice == "1":
+        fernet, token = login()
 
         if not fernet:
             print("ACCESS DENIED!")
             exit()
 
-        enter_vault(session.vault_key, session.usb_secret)
+        enter_vault(token, fernet)
 
     elif choice == "2":
         recovery_menu()
 
     elif choice == "3":
         exit()
-

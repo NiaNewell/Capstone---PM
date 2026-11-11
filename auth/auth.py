@@ -1,6 +1,6 @@
 import json, base64, string
 import getpass, os, secrets
-from auth.session import session
+from auth.session import store
 from auth.slots import rewrite_slots
 from crypto.crypto_utils import generate_vk, derive_kek, unwrap
 from cryptography.fernet import Fernet
@@ -9,6 +9,7 @@ from config import MASTER_JSON, now_iso
 from vault.vault import save_vault
 from USB.usb_installer import wrap_store_secret, read_unwrap_secret
 from USB.usb_auth import find_usb_drive
+
 
 def unlock_normal(password: str, usb_secret: bytes):
     with open(MASTER_JSON) as f:
@@ -20,15 +21,10 @@ def unlock_normal(password: str, usb_secret: bytes):
     try:
         return unwrap(kek, base64.b64decode(slot["wrapped_key"]), slot["aad"])
     except InvalidTag:
-        return None    
+        return None
 
 
-##def verify_master_password(password, usb_secret):
-
-  ##  return unlock_normal(password, usb_secret) is not None
-
-
-#Master Password Set-up
+# Master Password Set-up
 def setup_master_password():
     pw1 = get_confirm_pass()
     pin = get_confirm_pin()
@@ -53,42 +49,44 @@ def setup_master_password():
     fernet = Fernet(base64.urlsafe_b64encode(vault_key))
     save_vault({"groups": {}}, fernet)
 
-    return (recovery_key)
+    return recovery_key
 
 
 def login():
     usb_secret = read_unwrap_secret()
     if usb_secret is None:
-        return None
+        return None, None
 
     for attempt in range(3):
         pw = getpass.getpass("Enter master password: ")
 
         vault_key = unlock_normal(pw, usb_secret)
         if vault_key is not None:
-            session.start(vault_key, usb_secret)
-            return Fernet(base64.urlsafe_b64encode(vault_key))
+            token = store.create(vault_key, usb_secret)
+            fernet = Fernet(base64.urlsafe_b64encode(vault_key))
+            return fernet, token
+        
         print(f"Authentication failed. {2 - attempt} attempt(s) remaining")
 
-    return None
+    return None, None
 
 
 def validate_pass(password):
-     if len(password) < 8:
-         return "Password must be at least 8 characters long."
+    if len(password) < 8:
+        return "Password must be at least 8 characters long."
 
-     if not any(c.isupper() for c in password):
-         return "Password must contain at least one uppercase letter."
+    if not any(c.isupper() for c in password):
+        return "Password must contain at least one uppercase letter."
 
-     if not any(c.islower() for c in password):
-         return "Password must contain at least one lowercase letter."
+    if not any(c.islower() for c in password):
+        return "Password must contain at least one lowercase letter."
 
-     if not any(c.isdigit() for c in password):
-         return "Password must contain at least one number."
+    if not any(c.isdigit() for c in password):
+        return "Password must contain at least one number."
 
-     if not any(c in string.punctuation for c in password):
-         return "Password must contain at least one special character."
-     return None
+    if not any(c in string.punctuation for c in password):
+        return "Password must contain at least one special character."
+    return None
 
 
 def get_confirm_pass():
@@ -105,11 +103,12 @@ def get_confirm_pass():
         if pw1 != pw2:
             print("Passwords do not match.")
             continue
-        
+
         return pw1
 
+
 def get_confirm_pin():
-    while True: 
+    while True:
         pin = getpass.getpass("Create USB PIN: ")
 
         if not pin.isdigit() or len(pin) < 6:

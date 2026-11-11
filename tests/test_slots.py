@@ -1,15 +1,16 @@
 ## official test file for slots
-    # This file tests:
-    # - all three slots unwrap 
-    # - a single factor doesnt unwrap
-    # - swapped slots are rejected 
+# This file tests:
+# - all three slots unwrap
+# - a single factor doesnt unwrap
+# - swapped slots are rejected
 
-    
+
 import json, base64, os
 import pytest
 from cryptography.exceptions import InvalidTag
 import auth.slots as slots
 from crypto.crypto_utils import derive_kek, unwrap
+
 
 @pytest.fixture
 def setup(tmp_path, monkeypatch):
@@ -37,7 +38,7 @@ def test_each_slot(setup):
     assert try_unwrap(m, "lost_usb", rk, mp) == vk
 
 
-def test_wrong_factor(setup): #Should fail
+def test_wrong_factor(setup):  # Should fail
     vk, us, m = setup
     with pytest.raises(InvalidTag):
         try_unwrap(m, "normal", b"wrongpass", us)

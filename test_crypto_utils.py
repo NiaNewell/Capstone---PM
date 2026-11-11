@@ -6,7 +6,6 @@ from crypto.crypto_utils import derive_kek, unwrap
 from USB.usb_installer import read_unwrap_secret
 from config import MASTER_JSON
 
-
 usb_secret = read_unwrap_secret()
 
 if usb_secret is None:
@@ -27,11 +26,7 @@ kdf = master["kdf"]
 kek = derive_kek(recovery_key.encode(), usb_secret, salt, kdf["n"], kdf["r"], kdf["p"])
 
 try:
-    vault_key = unwrap(
-        kek,
-        base64.b64decode(slot["wrapped_key"]),
-        slot["aad"]
-    )
+    vault_key = unwrap(kek, base64.b64decode(slot["wrapped_key"]), slot["aad"])
 
     print("RECOVERY SLOT TEST: SUCCESS")
     print("Vault key successfully unwrapped.")
