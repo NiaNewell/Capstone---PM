@@ -1,7 +1,14 @@
-import getpass, json
+import getpass, json, base64
+from cryptography.fernet import Fernet
+import threading
 from config import VAULT_FILE
 from crypto.crypto_utils import write_bytes
 
+VAULT_LOCK = threading.Lock()
+
+
+def fernet_from_key(vault_key):
+    return Fernet(base64.urlsafe_b64encode(vault_key))
 
 def create_group(vault, name):
     # Returns 'ok', 'empty', or 'exists'.
