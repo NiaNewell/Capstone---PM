@@ -11,7 +11,7 @@ an external audit has been carried out.
 
 ## ABOUT V1:  
 
-A self-audit found that v1 stored the derived vault key in the `verifier` field of `master.json`. Anyone holding that single file could decrypt the vaultwithout supplying any authentication factor, which invalidated the key-derivation design. 
+A self-audit found that v1 stored the derived vault key in the `verifier` field of `master.json`. Anyone holding that single file could decrypt the vault without supplying any authentication factor, which invalidated the key-derivation design. 
 
 The core was therefore rebuilt around a wrapped-key architecture before the API work began. The full design and threat model: 
 [`vault-key-recovery-spec.md`](vault-key-recovery-spec.md)
@@ -84,7 +84,7 @@ Nothing is stored that can be attacked offline independently of the vault itself
 - [x] Web front end: setup, login, vault, recovery
 - [ ] Container deployment (see Future work)
 
-## Planned API surface
+## API surface
 
 | Method | Endpoint | Purpose |
 |---|---|---|
@@ -133,7 +133,7 @@ Nothing is stored that can be attacked offline independently of the vault itself
     git clone <repo-url>
     pip install -r requirements.txt
     python main.py     # command-line interface
-    python app.py      # web API and front end, [127.0.0.1](http://127.0.0.1:5000)
+    python app.py      # web API and front end, http://127.0.0.1:5000
 
 The first run detects a missing vault. `/setup` creates it and shows the recovery
 key once. The USB drive must be inserted, and `pm_install.key` must already exist
