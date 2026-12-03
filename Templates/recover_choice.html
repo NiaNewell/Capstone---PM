@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+
+{% block title %}Account Recovery — PortCullis{% endblock %}
+
+{% block content %}
+  <h1>Account Recovery</h1>
+  <p>Recovery requires two of your three authentication factors.</p>
+
+  <div class="choice-list">
+    <a class="choice" href="/recover/password">
+      <strong>I forgot my master password</strong>
+      <span>You still have your USB drive and its PIN.</span>
+    </a>
+
+    <a class="choice" href="/recover/usb">
+      <strong>I lost my USB, or forgot its PIN</strong>
+      <span>You still have your master password.</span>
+    </a>
+  </div>
+
+  <a href="/" class="link">Back to login</a>
+{% endblock %}

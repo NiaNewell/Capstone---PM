@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+
+{% block title %}Vault — PortCullis{% endblock %}
+
+{% block header_extra %}
+  <button id="logout-btn" class="btn-ghost">Log Out</button>
+{% endblock %}
+
+{% block page_class %}page-wide{% endblock %}
+
+{% block content %}
+  <h1>Vault</h1>
+  <p id="message" class="message" role="alert"></p>
+
+  <section class="panel">
+    <h2>Groups</h2>
+    <ul id="group-list" class="group-list"></ul>
+
+    <form id="group-form" class="inline-form" novalidate>
+      <input type="text" id="group-name" placeholder="New group name" required>
+      <button type="submit">Add Group</button>
+    </form>
+  </section>
+
+  <section class="panel">
+    <h2 id="entries-heading">Entries</h2>
+    <div id="entries"></div>
+
+    <form id="entry-form" class="inline-form" novalidate>
+      <input type="text" id="entry-site" placeholder="Site" required>
+      <input type="text" id="entry-user" placeholder="Username" required>
+      <input type="password" id="entry-pass" placeholder="Password" required>
+      <button type="submit">Add Entry</button>
+    </form>
+  </section>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{{ url_for('static', filename='js/vault.js') }}"></script>
+{% endblock %}

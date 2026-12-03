@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Log In — Password Manager{% endblock %}
+{% block content %}
+    <form id="login-form" class="auth-form" novalidate>
+        <label for="pin">USB PIN</label>      
+        <input type="password" id="pin" name="pin" inputmode="numeric" autocomplete="off" required>
+
+        <label for="password">Master Password</label>      
+        <input type="password" id="password" name="password" autocomplete="current-password" required>
+
+        <button type="submit">Log In</button>
+    </form>
+
+    <p id="message" class="message" role="alert"></p>  
+    <a href="/recover" class="link">Trouble logging in?</a>
+{% endblock %}
+
+{% block scripts %}  
+    <script src="{{ url_for('static', filename='js/login.js') }}"></script>
+{% endblock %}

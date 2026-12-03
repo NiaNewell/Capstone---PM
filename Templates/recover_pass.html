@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+
+{% block title %}Recover Password — PortCullis{% endblock %}
+
+{% block content %}
+  <h1>Recover Master Password</h1>
+  <p>You need your USB drive, its PIN, and your recovery key.</p>
+
+  <form id="recover-form" class="auth-form" novalidate>
+    <label for="pin">USB PIN</label>
+    <input type="password" id="pin" inputmode="numeric" autocomplete="off" required>
+
+    <label for="recovery-key">Recovery Key</label>
+    <input type="text" id="recovery-key" autocomplete="off" required>
+
+    <label for="new-password">New Master Password</label>
+    <input type="password" id="new-password" autocomplete="new-password" required>
+
+    <label for="new-password-confirm">Confirm New Master Password</label>
+    <input type="password" id="new-password-confirm" autocomplete="new-password" required>
+
+    <button type="submit">Recover Account</button>
+  </form>
+
+  <p id="message" class="message" role="alert"></p>
+
+  <a href="/recover" class="link">Back</a>
+
+  <div id="recovery-panel" class="panel hidden">
+    <h2>New Recovery Key</h2>
+    <p>Your old recovery key no longer works. Write this one down.</p>
+    <code id="recovery-key-result" class="recovery-key"></code>
+    <button id="recovery-done" type="button">I have saved it</button>
+</div>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{{ url_for('static', filename='js/recover.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block title %}First-Time Setup — PortCullis{% endblock %}
+
+{% block content %}
+  <h1>First-Time Setup</h1>
+
+  {% if not usb_detected %}
+    <p class="message">No USB drive detected. Insert your USB drive, then reload this page.</p>
+  {% endif %}
+
+  <form id="setup-form" class="auth-form" novalidate>
+    <label for="password">Master Password</label>
+    <input type="password" id="password" autocomplete="new-password" required>
+
+    <label for="confirm">Confirm Master Password</label>
+    <input type="password" id="confirm" autocomplete="new-password" required>
+
+    <label for="pin">USB PIN (6+ digits)</label>
+    <input type="password" id="pin" inputmode="numeric" autocomplete="off" required>
+
+    <button type="submit">Create Vault</button>
+  </form>
+
+  <p id="message" class="message" role="alert"></p>
+
+  <div id="recovery-panel" class="panel hidden">
+    <h2>Recovery Key</h2>
+    <p>Write this down and store it somewhere safe. It will not be shown again.</p>
+    <code id="recovery-key" class="recovery-key"></code>
+    <button id="recovery-done" type="button">I have saved it</button>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{{ url_for('static', filename='js/setup.js') }}"></script>
+{% endblock %}

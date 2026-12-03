@@ -1,7 +1,12 @@
 import os
-import string
+import string, ctypes
 from config import USB_KEY_FILE
 
+def is_removable(drive_root):       
+    try:        
+        return ctypes.windll.kernel32.GetDriveTypeW(drive_root) == 2    
+    except (AttributeError, OSError):        
+        return False
 
 # Detects USB file: pm_install.key
 def find_file_usb(target_filename=USB_KEY_FILE):
@@ -11,6 +16,9 @@ def find_file_usb(target_filename=USB_KEY_FILE):
         path = f"{drive}:\\"
 
         if not os.path.exists(path):
+            continue
+
+        if not is_removable(path):            
             continue
 
         # checks for filename in each drive
@@ -31,15 +39,7 @@ def find_usb_drive():
         if not os.path.exists(path):
             continue
 
-        try:
-            # Windows drive type:
-            # 2 = removable drive
-            import ctypes
-
-            if ctypes.windll.kernel32.GetDriveTypeW(path) == 2:
-                return path
-
-        except (PermissionError, OSError):
-            continue
+        if is_removable(path):
+            return path
 
     return None

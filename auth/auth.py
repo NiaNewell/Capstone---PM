@@ -23,31 +23,36 @@ def unlock_normal(password: str, usb_secret: bytes):
     except InvalidTag:
         return None
 
+def perform_setup(password, pin, usb_root):
+
+    vault_key = generate_vk()
+    usb_secret = os.urandom(32)
+
+    if not wrap_store_secret(usb_secret, pin, usb_root):
+        return None
+
+    recovery_key = secrets.token_hex(16)
+    rewrite_slots(vault_key, password, usb_secret, recovery_key, now_iso())
+
+    fernet = Fernet(base64.urlsafe_b64encode(vault_key))
+    save_vault({"groups": {}}, fernet)
+
+    return recovery_key
 
 # Master Password Set-up
 def setup_master_password():
     pw1 = get_confirm_pass()
     pin = get_confirm_pin()
 
-    vault_key = generate_vk()
-    usb_secret = os.urandom(32)
-
     usb_root = find_usb_drive()
-
     if not usb_root:
         print("Setup failed: USB not found.")
         return False
 
-    if not wrap_store_secret(usb_secret, pin, usb_root):
+    recovery_key = perform_setup(pw1, pin, usb_root)
+    if recovery_key is None:
         print("Setup failed: could not install USB authentication.")
         return False
-
-    recovery_key = secrets.token_hex(16)
-    created = now_iso()
-    rewrite_slots(vault_key, pw1, usb_secret, recovery_key, created)
-
-    fernet = Fernet(base64.urlsafe_b64encode(vault_key))
-    save_vault({"groups": {}}, fernet)
 
     return recovery_key
 
@@ -121,3 +126,6 @@ def get_confirm_pin():
             continue
 
         return pin
+
+
+

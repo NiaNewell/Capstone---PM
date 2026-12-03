@@ -1,16 +1,22 @@
-from flask import Flask, request, jsonify
-from config import now_iso
-from auth.recovery import rewrite_slots, unlock_lusb, unlock_lpass
+from flask import Flask, request, jsonify, render_template, redirect
+from config import now_iso, MASTER_JSON, VAULT_FILE
+from auth.recovery import unlock_lusb, unlock_lpass
 from auth.session import store
-from auth.auth import unlock_normal, wrap_store_secret, validate_pass
+from auth.slots import rewrite_slots
+from auth.auth import unlock_normal, validate_pass, perform_setup
 from vault.vault import fernet_from_key, load_vault, remove_cred, create_group, save_vault, put_cred, VAULT_LOCK
 from auth.decorators import require_token
 from USB.usb_auth import find_file_usb, find_usb_drive
-from USB.usb_installer import load_usb_record, unwrap_usb_secret
+from USB.usb_installer import load_usb_record, unwrap_usb_secret, wrap_store_secret
 import os, secrets, time
 from collections import defaultdict
 
-app=Flask(__name__, static_folder='Styles')
+
+app=Flask(__name__)
+
+_login_attempts = defaultdict(list)
+RATE_WINDOW = 60      # seconds
+RATE_MAX = 5          # attempts per window
 
 
 def rate_limited(client_id):
@@ -22,10 +28,102 @@ def rate_limited(client_id):
     attempts.append(now)
     return False
 
+def vault_files_state():
+    """'none', 'partial', or 'complete'."""
+    have_master = os.path.exists(MASTER_JSON)
+    have_vault = os.path.exists(VAULT_FILE)
+
+    if have_master and have_vault:
+        return "complete"
+    if not have_master and not have_vault:
+        return "none"
+    return "partial"
+
+def partial_files_response():    
+    """Returns a response when only one vault file exists, else None."""    
+    if vault_files_state() != "partial":        
+        return None
+    return render_template("error.html", message=(        
+        "Only one of master.json and vault.bin is present. "                        
+        "Restore from backup, or delete both to restart setup process."  
+    )), 500
+
+
+
+@app.route("/setup", methods=["GET"])
+def page_setup():
+    guard = partial_files_response()    
+    if guard:        
+        return guard
+    
+    if vault_files_state() == "complete":        
+        return redirect("/")
+    
+    return render_template("setup.html", usb_detected=bool(find_usb_drive()))
+
+
+@app.route("/setup", methods=["POST"])
+def setup_route():
+    guard = partial_files_response()    
+    if guard:        
+        return guard
+    
+    if vault_files_state() != "none":        
+        return jsonify(error="Setup already completed."), 409
+
+    data = request.get_json(silent=True) or {}
+
+    password = data.get("password")
+    confirm = data.get("confirm")
+    pin = data.get("pin")
+
+    if not all(isinstance(v, str) for v in (password, confirm, pin)):
+        return jsonify(error="All fields are required."), 400
+
+    if password != confirm:
+        return jsonify(error="Passwords do not match."), 400
+
+    error = validate_pass(password)
+    if error:
+        return jsonify(error=error), 400
+
+    if not pin.isdigit() or len(pin) < 6:
+        return jsonify(error="PIN must be at least 6 digits."), 400
+
+    usb_root = find_usb_drive()
+    if not usb_root:
+        return jsonify(error="USB not detected. Insert your USB drive."), 503
+
+    recovery_key = perform_setup(password, pin, usb_root)
+    if recovery_key is None:
+        return jsonify(error="Could not write to the USB drive."), 500
+
+    return jsonify(recovery_key=recovery_key), 201
+
+
+##def current_vault(fernet):
+  ##  """Load the vault under the lock. Returns the dict, or None."""
+   ## with VAULT_LOCK:
+     ##   return load_vault(fernet)
+
+@app.route("/", methods=["GET"])
+def page_login():     
+    guard = partial_files_response()    
+    if guard:        
+        return guard
+    
+    if vault_files_state() == "none":        
+        return redirect("/setup")
+    
+    return render_template("login.html")
+
 #Login Route
-@app.route('/')
 @app.route('/auth/login', methods=['POST'])
 def login_route():
+    guard = partial_files_response()    
+    if guard:        
+        return guard
+
     if rate_limited(request.remote_addr):
         return jsonify(error="Too many attempts. Try again later."), 429
     
@@ -279,6 +377,50 @@ def recover_usb_route():
     token = store.create(vault_key, new_usb_secret)
     return jsonify(token=token, recovery_key=new_rk), 200
 
+@app.route("/recover", methods=["GET"])
+def page_recover_choice():
+    guard = partial_files_response()    
+    if guard:        
+        return guard
+    
+    if vault_files_state() == "none":        
+        return redirect("/setup")
+    
+    return render_template("recover_choice.html")
+
+
+@app.route("/recover/password", methods=["GET"])
+def page_recover_password():
+    guard = partial_files_response()    
+    if guard:        
+        return guard
+    
+    if vault_files_state() == "none":        
+        return redirect("/setup")
+    
+    return render_template("recover_pass.html")
+
+
+@app.route("/recover/usb", methods=["GET"])
+def page_recover_usb():
+    guard = partial_files_response()    
+    if guard:        
+        return guard
+    
+    if vault_files_state() == "none":        
+        return redirect("/setup")
+    
+    return render_template("recover_usb.html")
+
+
+@app.route("/vault", methods=["GET"])
+def page_vault():    
+    guard = partial_files_response()    
+    if guard:        
+        return guard
+    
+    return render_template("vault.html")
+
 @app.errorhandler(404)
 def not_found(e):
     return jsonify(error="Not found."), 404
@@ -292,18 +434,6 @@ def bad_method(e):
 @app.errorhandler(500)
 def server_error(e):
     return jsonify(error="Server error."), 500
-
-
-def current_vault(fernet):
-    """Load the vault under the lock. Returns the dict, or None."""
-    with VAULT_LOCK:
-        return load_vault(fernet)
-
-_login_attempts = defaultdict(list)
-RATE_WINDOW = 60      # seconds
-RATE_MAX = 5          # attempts per window
-
-
 
 
 
